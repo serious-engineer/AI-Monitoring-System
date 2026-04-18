@@ -233,6 +233,9 @@ ENV/
 .env.local
 .env.*.local
 
+# Claude Code local settings (user-specific, never commit)
+.claude/settings.local.json
+
 # Ultralytics / ML run caches
 runs/
 wandb/
