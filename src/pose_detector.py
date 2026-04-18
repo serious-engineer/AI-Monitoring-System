@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import atan2, degrees
 from pathlib import Path
 from typing import Optional, Tuple
 import urllib.request
@@ -35,6 +36,10 @@ class PoseState:
     left_wrist: Optional[Point] = None
     right_wrist: Optional[Point] = None
     nose: Optional[Point] = None
+    shoulder_center: Optional[Point] = None
+    hip_center: Optional[Point] = None
+    torso_angle_deg: float = 90.0  # 90 = upright, 0 = fully horizontal
+    bbox_aspect_ratio: float = 0.5  # width / height of pose bbox
     visibility: float = 0.0
 
 
@@ -105,14 +110,31 @@ class PoseDetector:
         left_knee = get_point(PoseLandmark.LEFT_KNEE.value)
         right_knee = get_point(PoseLandmark.RIGHT_KNEE.value)
 
-        hip_y = (left_hip[1] + right_hip[1]) / 2
-        shoulder_y = (left_shoulder[1] + right_shoulder[1]) / 2
+        shoulder_center = ((left_shoulder[0] + right_shoulder[0]) / 2.0, (left_shoulder[1] + right_shoulder[1]) / 2.0)
+        hip_center = ((left_hip[0] + right_hip[0]) / 2.0, (left_hip[1] + right_hip[1]) / 2.0)
+
+        hip_y = hip_center[1]
+        shoulder_y = shoulder_center[1]
         knee_y = (left_knee[1] + right_knee[1]) / 2
         torso_height = abs(hip_y - shoulder_y)
         leg_extension = max(1.0, abs(knee_y - hip_y))
         ratio = torso_height / leg_extension
 
-        if ratio > 1.15:
+        # Torso angle from vertical: 90deg upright, 0deg horizontal.
+        dx = shoulder_center[0] - hip_center[0]
+        dy = shoulder_center[1] - hip_center[1]
+        torso_angle_deg = 90.0 - abs(degrees(atan2(dx, -dy)))
+        torso_angle_deg = max(0.0, min(90.0, torso_angle_deg))
+
+        xs = [left_hip[0], right_hip[0], left_shoulder[0], right_shoulder[0], left_knee[0], right_knee[0]]
+        ys = [left_hip[1], right_hip[1], left_shoulder[1], right_shoulder[1], left_knee[1], right_knee[1]]
+        pose_w = max(xs) - min(xs)
+        pose_h = max(ys) - min(ys)
+        bbox_aspect_ratio = pose_w / max(1.0, pose_h)
+
+        if torso_angle_deg < 35.0 or bbox_aspect_ratio > 1.2:
+            label = "lying"
+        elif ratio > 1.15:
             label = "sitting"
         elif ratio > 0.75:
             label = "standing"
@@ -135,6 +157,10 @@ class PoseDetector:
             left_wrist=left_wrist,
             right_wrist=right_wrist,
             nose=nose,
+            shoulder_center=shoulder_center,
+            hip_center=hip_center,
+            torso_angle_deg=torso_angle_deg,
+            bbox_aspect_ratio=bbox_aspect_ratio,
             visibility=vis,
         )
 
