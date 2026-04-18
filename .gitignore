@@ -212,3 +212,27 @@ data/*.mp4
 data/*.mov
 data/*.avi
 data/*.mkv
+data/*.dav
+data/models/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Downloaded model weights (YOLO, etc.)
+*.pt
+*.onnx
+*.engine
+*.tflite
+
+# Streamlit secrets (never commit)
+.streamlit/secrets.toml
+
+# Local env files (use .env.example for templates)
+.env.local
+.env.*.local
+
+# Ultralytics / ML run caches
+runs/
+wandb/
